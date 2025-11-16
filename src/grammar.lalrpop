@@ -1,0 +1,56 @@
+use std::str::FromStr;
+use crate::ast::{Statement, Expr, Opcode};
+
+grammar;
+
+pub Statement: Statement= {
+    "let" <ident:Identifier> <expr:("=" <Expr>)?> ";" => Statement::LetStatement{ident, expr},
+    "const" <ident:Identifier> "=" <expr:Expr> ";" => Statement::ConstStatement{ident, expr},
+    <Expr> ";" => Statement::Expression(<>),
+    "fn" <name:Identifier> "(" <args:Args> ")" "{" <statements:Statement*> "}" => Statement::FunctionDecl{name, args, statements },
+    "return" <expr:Expr?> ";" => Statement::Return(expr)
+};
+
+Args: Vec<String> = {
+    <mut v:(<Identifier> ",")*> <e:Identifier?> => match e {
+        None => v,
+        Some(e) => {
+            v.push(e);
+            v
+        }
+    }
+};
+
+Identifier : String = {
+    r"[a-zA-Z][_A-zA-Z]*" => String::from(<>),
+};
+
+Expr: Box<Expr> = {
+    Expr ExprOp Factor => Box::new(Expr::Op(<>)),
+    Factor
+};
+
+ExprOp: Opcode = {
+    "+" => Opcode::Add,
+    "-" => Opcode::Sub,
+};
+
+Factor: Box<Expr> = {
+    Factor FactorOp Term => Box::new(Expr::Op(<>)),
+    Term,
+};
+
+FactorOp: Opcode = {
+    "*" => Opcode::Mul,
+    "/" => Opcode::Div,
+};
+
+Term: Box<Expr> = {
+    Num => Box::new(Expr::Number(<>)),
+    <Identifier> => Box::new(Expr::Identifier(<>)),
+    "(" <Expr> ")"
+};
+
+Num: isize = {
+    r"[0-9]+" => isize::from_str(<>).unwrap()
+};
